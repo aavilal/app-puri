@@ -220,14 +220,17 @@ def main():
         "Fecha</p>",
         unsafe_allow_html=True,
     )
-    fecha = st.date_input("", value=hoy, label_visibility="collapsed")
+    fecha = st.date_input(
+        "", value=hoy, label_visibility="collapsed", key="fecha"
+    )
     st.markdown(
         "<p style='font-size: 24px; font-weight: 600; margin: 0;'>"
         "Venta mostrador ($)</p>",
         unsafe_allow_html=True,
     )
     venta_texto = st.text_input(
-        "", placeholder="por ejemplo 100.5", label_visibility="collapsed"
+        "", placeholder="por ejemplo 100.5",
+        label_visibility="collapsed", key="venta_mostrador",
     )
     st.markdown(
         "<p style='font-size: 24px; font-weight: 600; margin: 0;'>"
@@ -235,7 +238,8 @@ def main():
         unsafe_allow_html=True,
     )
     gastos_texto = st.text_input(
-        "", placeholder="por ejemplo 100.5", label_visibility="collapsed"
+        "", placeholder="por ejemplo 100.5",
+        label_visibility="collapsed", key="gastos_dia",
     )
 
     venta_mostrador = parse_monto(venta_texto)

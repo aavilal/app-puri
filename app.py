@@ -1,6 +1,10 @@
 """Ingresos por venta de garrafones - App en Streamlit con Supabase.
 
-Solo dos campos por registro: fecha y venta mostrador.
+Primera pantalla: el encargado de la planta mete los ingresos
+por venta y los gastos del día, y le da Guardar para registrar
+esos datos en la base de datos.
+
+Campos por registro: fecha, venta mostrador y gastos del día.
 
 Base de datos:
 - Si en Streamlit Cloud configuras los Secrets SUPABASE_URL y
@@ -12,11 +16,12 @@ Base de datos:
   al reiniciar, así que configura Supabase.
 
 Tabla en Supabase (ver supabase.sql):
-  daily_records(fecha DATE PRIMARY KEY, venta_mostrador NUMERIC)
+  daily_records(fecha DATE PRIMARY KEY, venta_mostrador NUMERIC,
+  gastos_dia NUMERIC)
 
 Un registro por día: si ya existe uno para la fecha elegida,
-al guardar se actualiza con el valor nuevo.
-La fecha y el mes usan la hora de America/Mexico_City.
+al guardar se actualiza con los valores nuevos.
+La fecha usa la hora de America/Mexico_City.
 """
 
 import os
@@ -26,11 +31,6 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 import streamlit as st
-
-MESES_ES = [
-    "enero", "febrero", "marzo", "abril", "mayo", "junio",
-    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
-]
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "ingresos.db")
 
@@ -66,24 +66,26 @@ def get_conn():
         """
         CREATE TABLE IF NOT EXISTS daily_records (
             fecha TEXT PRIMARY KEY,
-            venta_mostrador REAL NOT NULL DEFAULT 0
+            venta_mostrador REAL NOT NULL DEFAULT 0,
+            gastos_dia REAL NOT NULL DEFAULT 0
         )
         """
     )
     return conn
 
 
-def save_record_sqlite(fecha, venta_mostrador):
+def save_record_sqlite(fecha, venta_mostrador, gastos_dia):
     conn = get_conn()
     try:
         conn.execute(
             """
-            INSERT INTO daily_records (fecha, venta_mostrador)
-            VALUES (?, ?)
+            INSERT INTO daily_records (fecha, venta_mostrador, gastos_dia)
+            VALUES (?, ?, ?)
             ON CONFLICT(fecha) DO UPDATE SET
-                venta_mostrador = excluded.venta_mostrador
+                venta_mostrador = excluded.venta_mostrador,
+                gastos_dia = excluded.gastos_dia
             """,
-            (str(fecha), float(venta_mostrador)),
+            (str(fecha), float(venta_mostrador), float(gastos_dia)),
         )
         conn.commit()
     finally:
@@ -111,10 +113,11 @@ def delete_record_sqlite(fecha):
 
 
 # ---- Supabase ----
-def save_record_supabase(fecha, venta_mostrador):
+def save_record_supabase(fecha, venta_mostrador, gastos_dia):
     SUPABASE.table("daily_records").upsert({
         "fecha": str(fecha),
         "venta_mostrador": float(venta_mostrador),
+        "gastos_dia": float(gastos_dia),
     }).execute()
 
 
@@ -130,17 +133,19 @@ def delete_record_supabase(fecha):
 
 
 # ---- Funciones comunes ----
-def save_record(fecha, venta_mostrador):
+def save_record(fecha, venta_mostrador, gastos_dia):
     if USE_SUPABASE:
-        save_record_supabase(fecha, venta_mostrador)
+        save_record_supabase(fecha, venta_mostrador, gastos_dia)
     else:
-        save_record_sqlite(fecha, venta_mostrador)
+        save_record_sqlite(fecha, venta_mostrador, gastos_dia)
 
 
 def load_records():
     df = load_records_supabase() if USE_SUPABASE else load_records_sqlite()
     if not df.empty:
         df["fecha"] = pd.to_datetime(df["fecha"]).dt.date
+        if "gastos_dia" not in df.columns:
+            df["gastos_dia"] = 0
     return df
 
 
@@ -159,7 +164,7 @@ def main():
     )
     st.title("💧 Ingresos por venta de garrafones")
     st.write(
-        "Registra cada día la venta de mostrador. Un registro por día: "
+        "Registra cada día la venta y los gastos. Un registro por día: "
         "si ya hay uno para esa fecha, al guardar se actualiza."
     )
     if USE_SUPABASE:
@@ -172,39 +177,32 @@ def main():
         )
 
     df = load_records()
-
-    # Resumen del mes actual (hora de México)
     hoy = hoy_mexico()
-    st.subheader(f"Resumen de {MESES_ES[hoy.month - 1]} {hoy.year}")
-    if not df.empty:
-        mes = df[
-            (pd.to_datetime(df["fecha"]).dt.year == hoy.year)
-            & (pd.to_datetime(df["fecha"]).dt.month == hoy.month)
-        ]
-    else:
-        mes = df
 
-    col1, col2 = st.columns(2)
-    col1.metric("Venta total del mes", f"${mes['venta_mostrador'].sum():,.2f}" if not mes.empty else "$0.00")
-    col2.metric("Días registrados", len(mes))
-
-    # Formulario diario: solo fecha y venta mostrador
+    # Formulario diario: fecha, ingresos por venta y gastos del día
     st.subheader("Registrar día")
     with st.form("registro_diario"):
         fecha = st.date_input("Fecha", value=hoy)
         venta_mostrador = st.number_input(
             "Venta mostrador ($)", min_value=0.0, step=1.0, value=0.0
         )
+        gastos_dia = st.number_input(
+            "Gastos del día ($)", min_value=0.0, step=1.0, value=0.0
+        )
         guardar = st.form_submit_button("Guardar registro")
 
     if guardar:
         if not df.empty and fecha in set(df["fecha"]):
             st.info("Ya había un registro para esa fecha, se actualizó.")
-        save_record(fecha, venta_mostrador)
-        st.success(f"Registro del {fecha} guardado. Venta: ${venta_mostrador:,.2f}")
+        save_record(fecha, venta_mostrador, gastos_dia)
+        st.success(
+            f"Registro del {fecha} guardado. "
+            f"Venta: ${venta_mostrador:,.2f} - "
+            f"Gastos: ${gastos_dia:,.2f}"
+        )
         st.rerun()
 
-    # Gráfica e historial: solo fecha y venta mostrador
+    # Historial
     st.subheader("Últimos días")
     df = load_records()
     if df.empty:
@@ -214,13 +212,13 @@ def main():
         ultimos["fecha"] = pd.to_datetime(ultimos["fecha"])
         st.bar_chart(ultimos.set_index("fecha")["venta_mostrador"])
         st.dataframe(
-            ultimos[["fecha", "venta_mostrador"]].sort_values("fecha", ascending=False),
+            ultimos[["fecha", "venta_mostrador", "gastos_dia"]].sort_values("fecha", ascending=False),
             use_container_width=True,
             hide_index=True,
         )
         st.download_button(
             "Descargar historial en CSV",
-            data=df[["fecha", "venta_mostrador"]].to_csv(index=False).encode("utf-8"),
+            data=df[["fecha", "venta_mostrador", "gastos_dia"]].to_csv(index=False).encode("utf-8"),
             file_name="ingresos_garrafones.csv",
             mime="text/csv",
         )

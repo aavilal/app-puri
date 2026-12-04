@@ -1,14 +1,15 @@
 -- Tabla para la app Ingresos por venta de garrafones
--- Solo dos columnas: fecha y venta mostrador.
+-- Columnas: fecha, venta mostrador y gastos del día.
 -- Ejecuta esto en Supabase: Dashboard del proyecto -> SQL Editor -> New query
 -- Pega este archivo y pulsa Run.
 -- Si la tabla daily_records ya existe con las columnas viejas
--- (rellenados / nuevos / notas), primero bórrala con:
+-- (solo fecha y venta_mostrador), primero bórrala con:
 -- drop table if exists public.daily_records;
 
 create table if not exists public.daily_records (
   fecha date primary key,
-  venta_mostrador numeric not null default 0
+  venta_mostrador numeric not null default 0,
+  gastos_dia numeric not null default 0
 );
 
 alter table public.daily_records enable row level security;

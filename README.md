@@ -6,14 +6,16 @@ La fecha y el mes usan la hora de America/Mexico_City, y el mes se muestra en es
 
 ## Qué guarda cada registro
 
-Solo dos campos:
+La primera pantalla es para que el encargado de la planta meta
+los datos del día y le dé Guardar:
 
 - Fecha
-- Venta mostrador ($)
+- Venta mostrador ($) — ingresos por venta
+- Gastos del día ($)
 
-La app muestra el resumen del mes (venta total y días registrados),
-una gráfica de los últimos 14 días y el historial con opción de
-eliminar. También permite descargar el historial en CSV.
+No hay sección de resumen. Abajo se muestra el historial de los
+últimos días, con opción de eliminar un registro y de descargar
+el historial en CSV.
 
 ## Archivos
 

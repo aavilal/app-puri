@@ -212,13 +212,30 @@ def main():
     # Los montos son campos de texto vacíos, sin control de + / -,
     # con el ejemplo solo como sombra (placeholder).
     # Sin st.form, para que el subtotal se calcule en vivo al escribir.
+    # Las etiquetas son texto propio a 24px (las etiquetas nativas de
+    # Streamlit no respetaban el tamaño en los campos de texto).
     st.subheader("Registrar día")
-    fecha = st.date_input("Fecha", value=hoy)
+    st.markdown(
+        "<p style='font-size: 24px; font-weight: 600; margin: 0;'>"
+        "Fecha</p>",
+        unsafe_allow_html=True,
+    )
+    fecha = st.date_input("", value=hoy, label_visibility="collapsed")
+    st.markdown(
+        "<p style='font-size: 24px; font-weight: 600; margin: 0;'>"
+        "Venta mostrador ($)</p>",
+        unsafe_allow_html=True,
+    )
     venta_texto = st.text_input(
-        "Venta mostrador ($)", placeholder="por ejemplo 100.5"
+        "", placeholder="por ejemplo 100.5", label_visibility="collapsed"
+    )
+    st.markdown(
+        "<p style='font-size: 24px; font-weight: 600; margin: 0;'>"
+        "Gastos del día ($)</p>",
+        unsafe_allow_html=True,
     )
     gastos_texto = st.text_input(
-        "Gastos del día ($)", placeholder="por ejemplo 100.5"
+        "", placeholder="por ejemplo 100.5", label_visibility="collapsed"
     )
 
     venta_mostrador = parse_monto(venta_texto)

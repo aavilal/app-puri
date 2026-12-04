@@ -196,20 +196,37 @@ def main():
     # Formulario diario: fecha, ingresos por venta y gastos del día
     # Los montos son campos de texto vacíos, sin control de + / -,
     # con el ejemplo solo como sombra (placeholder).
+    # Sin st.form, para que el subtotal se calcule en vivo al escribir.
     st.subheader("Registrar día")
-    with st.form("registro_diario"):
-        fecha = st.date_input("Fecha", value=hoy)
-        venta_texto = st.text_input(
-            "Venta mostrador ($)", placeholder="por ejemplo 100.5"
-        )
-        gastos_texto = st.text_input(
-            "Gastos del día ($)", placeholder="por ejemplo 100.5"
-        )
-        guardar = st.form_submit_button("Guardar registro")
+    fecha = st.date_input("Fecha", value=hoy)
+    venta_texto = st.text_input(
+        "Venta mostrador ($)", placeholder="por ejemplo 100.5"
+    )
+    gastos_texto = st.text_input(
+        "Gastos del día ($)", placeholder="por ejemplo 100.5"
+    )
+
+    venta_mostrador = parse_monto(venta_texto)
+    gastos_dia = parse_monto(gastos_texto)
+    venta_valor = venta_mostrador if venta_mostrador is not None else 0.0
+    gastos_valor = gastos_dia if gastos_dia is not None else 0.0
+    total_dia = venta_valor - gastos_valor
+
+    # Subtotal en tamaño mayor, al final
+    st.markdown(
+        "<hr>"
+        "<p style='font-size: 22px; margin: 4px 0;'>"
+        f"Venta mostrador: ${venta_valor:,.2f}</p>"
+        "<p style='font-size: 22px; margin: 4px 0;'>"
+        f"Gastos: ${gastos_valor:,.2f}</p>"
+        "<p style='font-size: 26px; font-weight: bold; margin: 4px 0;'>"
+        f"Total del día: ${total_dia:,.2f}</p>",
+        unsafe_allow_html=True,
+    )
+
+    guardar = st.button("Guardar registro", type="primary")
 
     if guardar:
-        venta_mostrador = parse_monto(venta_texto)
-        gastos_dia = parse_monto(gastos_texto)
         if venta_mostrador is None:
             st.error("Revisa la venta mostrador: escribe solo el monto, por ejemplo 100.5.")
         elif gastos_dia is None:
@@ -221,7 +238,8 @@ def main():
             st.success(
                 f"Registro del {fecha} guardado. "
                 f"Venta: ${venta_mostrador:,.2f} - "
-                f"Gastos: ${gastos_dia:,.2f}"
+                f"Gastos: ${gastos_dia:,.2f} - "
+                f"Total del día: ${total_dia:,.2f}"
             )
             st.rerun()
 

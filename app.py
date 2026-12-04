@@ -155,6 +155,27 @@ def delete_record(fecha):
         delete_record_sqlite(fecha)
 
 
+def parse_monto(texto):
+    """Convierte el texto de un monto a float. Vacío = 0.0.
+    Devuelve None si el texto no es un número válido."""
+    if texto is None:
+        return 0.0
+    limpio = str(texto).strip().replace("$", "").replace(" ", "")
+    if limpio == "":
+        return 0.0
+    if "," in limpio and "." not in limpio:
+        limpio = limpio.replace(",", ".")
+    else:
+        limpio = limpio.replace(",", "")
+    try:
+        valor = float(limpio)
+    except ValueError:
+        return None
+    if valor < 0:
+        return None
+    return valor
+
+
 def main():
     st.set_page_config(
         page_title="Registro de venta diaria",
@@ -162,33 +183,47 @@ def main():
         layout="centered",
     )
     st.title("Registro de venta diaria")
-    st.write("Coloque el monto de venta en cada tipo de venta.")
+    st.markdown(
+        "<p style='font-size: 22px;'>"
+        "Coloque el monto de venta en cada tipo de venta."
+        "</p>",
+        unsafe_allow_html=True,
+    )
 
     df = load_records()
     hoy = hoy_mexico()
 
     # Formulario diario: fecha, ingresos por venta y gastos del día
+    # Los montos son campos de texto vacíos, sin control de + / -,
+    # con el ejemplo solo como sombra (placeholder).
     st.subheader("Registrar día")
     with st.form("registro_diario"):
         fecha = st.date_input("Fecha", value=hoy)
-        venta_mostrador = st.number_input(
-            "Venta mostrador ($)", min_value=0.0, step=1.0, value=0.0
+        venta_texto = st.text_input(
+            "Venta mostrador ($)", placeholder="por ejemplo 100.5"
         )
-        gastos_dia = st.number_input(
-            "Gastos del día ($)", min_value=0.0, step=1.0, value=0.0
+        gastos_texto = st.text_input(
+            "Gastos del día ($)", placeholder="por ejemplo 100.5"
         )
         guardar = st.form_submit_button("Guardar registro")
 
     if guardar:
-        if not df.empty and fecha in set(df["fecha"]):
-            st.info("Ya había un registro para esa fecha, se actualizó.")
-        save_record(fecha, venta_mostrador, gastos_dia)
-        st.success(
-            f"Registro del {fecha} guardado. "
-            f"Venta: ${venta_mostrador:,.2f} - "
-            f"Gastos: ${gastos_dia:,.2f}"
-        )
-        st.rerun()
+        venta_mostrador = parse_monto(venta_texto)
+        gastos_dia = parse_monto(gastos_texto)
+        if venta_mostrador is None:
+            st.error("Revisa la venta mostrador: escribe solo el monto, por ejemplo 100.5.")
+        elif gastos_dia is None:
+            st.error("Revisa los gastos del día: escribe solo el monto, por ejemplo 100.5.")
+        else:
+            if not df.empty and fecha in set(df["fecha"]):
+                st.info("Ya había un registro para esa fecha, se actualizó.")
+            save_record(fecha, venta_mostrador, gastos_dia)
+            st.success(
+                f"Registro del {fecha} guardado. "
+                f"Venta: ${venta_mostrador:,.2f} - "
+                f"Gastos: ${gastos_dia:,.2f}"
+            )
+            st.rerun()
 
 
 if __name__ == "__main__":

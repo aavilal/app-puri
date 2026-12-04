@@ -6,17 +6,14 @@ La fecha y el mes usan la hora de America/Mexico_City, y el mes se muestra en es
 
 ## Qué guarda cada registro
 
-- Fecha
-- Cantidad de garrafones rellenados
-- Ingreso por garrafones rellenados ($)
-- Cantidad de garrafones nuevos vendidos
-- Ingreso por garrafones nuevos ($)
-- Notas (opcional)
+Solo dos campos:
 
-La app calcula el total del día, muestra el resumen del mes
-(ingreso total, rellenados, nuevos y días registrados), una gráfica
-de los últimos 14 días y el historial con opción de eliminar.
-También permite descargar el historial en CSV.
+- Fecha
+- Venta mostrador ($)
+
+La app muestra el resumen del mes (venta total y días registrados),
+una gráfica de los últimos 14 días y el historial con opción de
+eliminar. También permite descargar el historial en CSV.
 
 ## Archivos
 

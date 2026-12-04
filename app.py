@@ -1,5 +1,7 @@
 """Ingresos por venta de garrafones - App en Streamlit con Supabase.
 
+Solo dos campos por registro: fecha y venta mostrador.
+
 Base de datos:
 - Si en Streamlit Cloud configuras los Secrets SUPABASE_URL y
   SUPABASE_KEY, la app guarda en Supabase (Postgres). Esa es la
@@ -10,12 +12,10 @@ Base de datos:
   al reiniciar, así que configura Supabase.
 
 Tabla en Supabase (ver supabase.sql):
-  daily_records(fecha DATE PRIMARY KEY, rellenados_cantidad INT,
-  rellenados_ingreso NUMERIC, nuevos_cantidad INT,
-  nuevos_ingreso NUMERIC, notas TEXT)
+  daily_records(fecha DATE PRIMARY KEY, venta_mostrador NUMERIC)
 
 Un registro por día: si ya existe uno para la fecha elegida,
-al guardar se actualiza con los valores nuevos.
+al guardar se actualiza con el valor nuevo.
 La fecha y el mes usan la hora de America/Mexico_City.
 """
 
@@ -66,36 +66,24 @@ def get_conn():
         """
         CREATE TABLE IF NOT EXISTS daily_records (
             fecha TEXT PRIMARY KEY,
-            rellenados_cantidad INTEGER NOT NULL DEFAULT 0,
-            rellenados_ingreso REAL NOT NULL DEFAULT 0,
-            nuevos_cantidad INTEGER NOT NULL DEFAULT 0,
-            nuevos_ingreso REAL NOT NULL DEFAULT 0,
-            notas TEXT NOT NULL DEFAULT ''
+            venta_mostrador REAL NOT NULL DEFAULT 0
         )
         """
     )
     return conn
 
 
-def save_record_sqlite(fecha, rellenados_cantidad, rellenados_ingreso,
-                       nuevos_cantidad, nuevos_ingreso, notas):
+def save_record_sqlite(fecha, venta_mostrador):
     conn = get_conn()
     try:
         conn.execute(
             """
-            INSERT INTO daily_records
-                (fecha, rellenados_cantidad, rellenados_ingreso,
-                 nuevos_cantidad, nuevos_ingreso, notas)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO daily_records (fecha, venta_mostrador)
+            VALUES (?, ?)
             ON CONFLICT(fecha) DO UPDATE SET
-                rellenados_cantidad = excluded.rellenados_cantidad,
-                rellenados_ingreso = excluded.rellenados_ingreso,
-                nuevos_cantidad = excluded.nuevos_cantidad,
-                nuevos_ingreso = excluded.nuevos_ingreso,
-                notas = excluded.notas
+                venta_mostrador = excluded.venta_mostrador
             """,
-            (str(fecha), int(rellenados_cantidad), float(rellenados_ingreso),
-             int(nuevos_cantidad), float(nuevos_ingreso), notas or ""),
+            (str(fecha), float(venta_mostrador)),
         )
         conn.commit()
     finally:
@@ -123,15 +111,10 @@ def delete_record_sqlite(fecha):
 
 
 # ---- Supabase ----
-def save_record_supabase(fecha, rellenados_cantidad, rellenados_ingreso,
-                         nuevos_cantidad, nuevos_ingreso, notas):
+def save_record_supabase(fecha, venta_mostrador):
     SUPABASE.table("daily_records").upsert({
         "fecha": str(fecha),
-        "rellenados_cantidad": int(rellenados_cantidad),
-        "rellenados_ingreso": float(rellenados_ingreso),
-        "nuevos_cantidad": int(nuevos_cantidad),
-        "nuevos_ingreso": float(nuevos_ingreso),
-        "notas": notas or "",
+        "venta_mostrador": float(venta_mostrador),
     }).execute()
 
 
@@ -147,21 +130,17 @@ def delete_record_supabase(fecha):
 
 
 # ---- Funciones comunes ----
-def save_record(fecha, rellenados_cantidad, rellenados_ingreso,
-                nuevos_cantidad, nuevos_ingreso, notas):
+def save_record(fecha, venta_mostrador):
     if USE_SUPABASE:
-        save_record_supabase(fecha, rellenados_cantidad, rellenados_ingreso,
-                             nuevos_cantidad, nuevos_ingreso, notas)
+        save_record_supabase(fecha, venta_mostrador)
     else:
-        save_record_sqlite(fecha, rellenados_cantidad, rellenados_ingreso,
-                           nuevos_cantidad, nuevos_ingreso, notas)
+        save_record_sqlite(fecha, venta_mostrador)
 
 
 def load_records():
     df = load_records_supabase() if USE_SUPABASE else load_records_sqlite()
     if not df.empty:
         df["fecha"] = pd.to_datetime(df["fecha"]).dt.date
-        df["total"] = df["rellenados_ingreso"] + df["nuevos_ingreso"]
     return df
 
 
@@ -180,7 +159,7 @@ def main():
     )
     st.title("💧 Ingresos por venta de garrafones")
     st.write(
-        "Registra cada día lo que vendiste. Un registro por día: "
+        "Registra cada día la venta de mostrador. Un registro por día: "
         "si ya hay uno para esa fecha, al guardar se actualiza."
     )
     if USE_SUPABASE:
@@ -205,44 +184,27 @@ def main():
     else:
         mes = df
 
-    col1, col2, col3, col4 = st.columns(4)
-    col1.metric("Ingreso total del mes", f"${mes['total'].sum():,.2f}" if not mes.empty else "$0.00")
-    col2.metric("Garrafones rellenados", int(mes["rellenados_cantidad"].sum()) if not mes.empty else 0)
-    col3.metric("Garrafones nuevos", int(mes["nuevos_cantidad"].sum()) if not mes.empty else 0)
-    col4.metric("Días registrados", len(mes))
+    col1, col2 = st.columns(2)
+    col1.metric("Venta total del mes", f"${mes['venta_mostrador'].sum():,.2f}" if not mes.empty else "$0.00")
+    col2.metric("Días registrados", len(mes))
 
-    # Formulario diario
+    # Formulario diario: solo fecha y venta mostrador
     st.subheader("Registrar día")
     with st.form("registro_diario"):
         fecha = st.date_input("Fecha", value=hoy)
-        rellenados_cantidad = st.number_input(
-            "Cantidad de garrafones rellenados", min_value=0, step=1, value=0
+        venta_mostrador = st.number_input(
+            "Venta mostrador ($)", min_value=0.0, step=1.0, value=0.0
         )
-        rellenados_ingreso = st.number_input(
-            "Ingreso por garrafones rellenados ($)", min_value=0.0, step=1.0, value=0.0
-        )
-        nuevos_cantidad = st.number_input(
-            "Cantidad de garrafones nuevos vendidos", min_value=0, step=1, value=0
-        )
-        nuevos_ingreso = st.number_input(
-            "Ingreso por garrafones nuevos ($)", min_value=0.0, step=1.0, value=0.0
-        )
-        notas = st.text_area("Notas (opcional)", placeholder="Cliente, zona, etc.")
-        total_dia = float(rellenados_ingreso) + float(nuevos_ingreso)
-        st.write(f"**Total del día: ${total_dia:,.2f}**")
         guardar = st.form_submit_button("Guardar registro")
 
     if guardar:
         if not df.empty and fecha in set(df["fecha"]):
             st.info("Ya había un registro para esa fecha, se actualizó.")
-        save_record(
-            fecha, rellenados_cantidad, rellenados_ingreso,
-            nuevos_cantidad, nuevos_ingreso, notas,
-        )
-        st.success(f"Registro del {fecha} guardado. Total: ${total_dia:,.2f}")
+        save_record(fecha, venta_mostrador)
+        st.success(f"Registro del {fecha} guardado. Venta: ${venta_mostrador:,.2f}")
         st.rerun()
 
-    # Gráfica últimos días
+    # Gráfica e historial: solo fecha y venta mostrador
     st.subheader("Últimos días")
     df = load_records()
     if df.empty:
@@ -250,15 +212,15 @@ def main():
     else:
         ultimos = df.sort_values("fecha").tail(14).copy()
         ultimos["fecha"] = pd.to_datetime(ultimos["fecha"])
-        st.bar_chart(ultimos.set_index("fecha")["total"])
+        st.bar_chart(ultimos.set_index("fecha")["venta_mostrador"])
         st.dataframe(
-            ultimos.sort_values("fecha", ascending=False),
+            ultimos[["fecha", "venta_mostrador"]].sort_values("fecha", ascending=False),
             use_container_width=True,
             hide_index=True,
         )
         st.download_button(
             "Descargar historial en CSV",
-            data=df.to_csv(index=False).encode("utf-8"),
+            data=df[["fecha", "venta_mostrador"]].to_csv(index=False).encode("utf-8"),
             file_name="ingresos_garrafones.csv",
             mime="text/csv",
         )

@@ -1,0 +1,33 @@
+-- Tabla para la app Ingresos por venta de garrafones
+-- Ejecuta esto en Supabase: Dashboard del proyecto -> SQL Editor -> New query
+-- Pega este archivo y pulsa Run.
+
+create table if not exists public.daily_records (
+  fecha date primary key,
+  rellenados_cantidad integer not null default 0,
+  rellenados_ingreso numeric not null default 0,
+  nuevos_cantidad integer not null default 0,
+  nuevos_ingreso numeric not null default 0,
+  notas text not null default ''
+);
+
+alter table public.daily_records enable row level security;
+
+-- Políticas simples para una app compartida por enlace (sin login):
+-- cualquiera con la clave anon puede leer, insertar, actualizar y borrar.
+-- No uses la clave service_role en la app, solo la anon.
+drop policy if exists "Lectura publica" on public.daily_records;
+create policy "Lectura publica" on public.daily_records
+  for select to anon using (true);
+
+drop policy if exists "Insertar publico" on public.daily_records;
+create policy "Insertar publico" on public.daily_records
+  for insert to anon with check (true);
+
+drop policy if exists "Actualizar publico" on public.daily_records;
+create policy "Actualizar publico" on public.daily_records
+  for update to anon using (true) with check (true);
+
+drop policy if exists "Borrar publico" on public.daily_records;
+create policy "Borrar publico" on public.daily_records
+  for delete to anon using (true);

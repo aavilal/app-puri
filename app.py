@@ -1,25 +1,65 @@
-"""Ingresos por venta de garrafones - App en Streamlit.
+"""Ingresos por venta de garrafones - App en Streamlit con Supabase.
 
-Para compartirla con varias personas:
-1. Sube app.py y requirements.txt a un repositorio de GitHub.
-2. En https://share.streamlit.io crea una app nueva con ese repo.
-3. Comparte el enlace. Todas las personas con el enlace ven y
-   guardan en la misma base de datos (ingresos.db) del servidor.
+Base de datos:
+- Si en Streamlit Cloud configuras los Secrets SUPABASE_URL y
+  SUPABASE_KEY, la app guarda en Supabase (Postgres). Esa es la
+  base permanente y compartida: todos los que entren con el enlace
+  ven y guardan en la misma tabla.
+- Si no hay Secrets, usa un archivo local ingresos.db (SQLite)
+  como respaldo. En Streamlit Cloud ese archivo se puede perder
+  al reiniciar, así que configura Supabase.
 
-Un registro por día: si ya existe un registro para la fecha elegida,
+Tabla en Supabase (ver supabase.sql):
+  daily_records(fecha DATE PRIMARY KEY, rellenados_cantidad INT,
+  rellenados_ingreso NUMERIC, nuevos_cantidad INT,
+  nuevos_ingreso NUMERIC, notas TEXT)
+
+Un registro por día: si ya existe uno para la fecha elegida,
 al guardar se actualiza con los valores nuevos.
+La fecha y el mes usan la hora de America/Mexico_City.
 """
 
 import os
 import sqlite3
-from datetime import date
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import streamlit as st
 
+MESES_ES = [
+    "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+]
+
 DB_PATH = os.path.join(os.path.dirname(__file__), "ingresos.db")
 
 
+def hoy_mexico():
+    return datetime.now(ZoneInfo("America/Mexico_City")).date()
+
+
+def get_supabase_client():
+    try:
+        url = st.secrets["SUPABASE_URL"]
+        key = st.secrets["SUPABASE_KEY"]
+    except Exception:
+        return None
+    if not url or not key:
+        return None
+    try:
+        from supabase import create_client
+        return create_client(url, key)
+    except Exception as exc:
+        st.warning(f"No se pudo conectar a Supabase, usando base local: {exc}")
+        return None
+
+
+SUPABASE = get_supabase_client()
+USE_SUPABASE = SUPABASE is not None
+
+
+# ---- SQLite (respaldo local) ----
 def get_conn():
     conn = sqlite3.connect(DB_PATH)
     conn.execute(
@@ -37,8 +77,8 @@ def get_conn():
     return conn
 
 
-def save_record(fecha, rellenados_cantidad, rellenados_ingreso,
-                nuevos_cantidad, nuevos_ingreso, notas):
+def save_record_sqlite(fecha, rellenados_cantidad, rellenados_ingreso,
+                       nuevos_cantidad, nuevos_ingreso, notas):
     conn = get_conn()
     try:
         conn.execute(
@@ -62,7 +102,7 @@ def save_record(fecha, rellenados_cantidad, rellenados_ingreso,
         conn.close()
 
 
-def load_records():
+def load_records_sqlite():
     conn = get_conn()
     try:
         df = pd.read_sql_query(
@@ -70,6 +110,55 @@ def load_records():
         )
     finally:
         conn.close()
+    return df
+
+
+def delete_record_sqlite(fecha):
+    conn = get_conn()
+    try:
+        conn.execute("DELETE FROM daily_records WHERE fecha = ?", (str(fecha),))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+# ---- Supabase ----
+def save_record_supabase(fecha, rellenados_cantidad, rellenados_ingreso,
+                         nuevos_cantidad, nuevos_ingreso, notas):
+    SUPABASE.table("daily_records").upsert({
+        "fecha": str(fecha),
+        "rellenados_cantidad": int(rellenados_cantidad),
+        "rellenados_ingreso": float(rellenados_ingreso),
+        "nuevos_cantidad": int(nuevos_cantidad),
+        "nuevos_ingreso": float(nuevos_ingreso),
+        "notas": notas or "",
+    }).execute()
+
+
+def load_records_supabase():
+    res = SUPABASE.table("daily_records").select("*").order(
+        "fecha", desc=True).execute()
+    return pd.DataFrame(res.data or [])
+
+
+def delete_record_supabase(fecha):
+    SUPABASE.table("daily_records").delete().eq(
+        "fecha", str(fecha)).execute()
+
+
+# ---- Funciones comunes ----
+def save_record(fecha, rellenados_cantidad, rellenados_ingreso,
+                nuevos_cantidad, nuevos_ingreso, notas):
+    if USE_SUPABASE:
+        save_record_supabase(fecha, rellenados_cantidad, rellenados_ingreso,
+                             nuevos_cantidad, nuevos_ingreso, notas)
+    else:
+        save_record_sqlite(fecha, rellenados_cantidad, rellenados_ingreso,
+                           nuevos_cantidad, nuevos_ingreso, notas)
+
+
+def load_records():
+    df = load_records_supabase() if USE_SUPABASE else load_records_sqlite()
     if not df.empty:
         df["fecha"] = pd.to_datetime(df["fecha"]).dt.date
         df["total"] = df["rellenados_ingreso"] + df["nuevos_ingreso"]
@@ -77,12 +166,10 @@ def load_records():
 
 
 def delete_record(fecha):
-    conn = get_conn()
-    try:
-        conn.execute("DELETE FROM daily_records WHERE fecha = ?", (str(fecha),))
-        conn.commit()
-    finally:
-        conn.close()
+    if USE_SUPABASE:
+        delete_record_supabase(fecha)
+    else:
+        delete_record_sqlite(fecha)
 
 
 def main():
@@ -96,12 +183,20 @@ def main():
         "Registra cada día lo que vendiste. Un registro por día: "
         "si ya hay uno para esa fecha, al guardar se actualiza."
     )
+    if USE_SUPABASE:
+        st.caption("Base de datos: Supabase (permanente y compartida)")
+    else:
+        st.caption(
+            "Base de datos: local (SQLite). Configura SUPABASE_URL y "
+            "SUPABASE_KEY en los Secrets de Streamlit para que los "
+            "datos no se pierdan al reiniciar."
+        )
 
     df = load_records()
 
-    # Resumen del mes actual
-    hoy = date.today()
-    st.subheader(f"Resumen de {hoy.strftime('%B %Y')}")
+    # Resumen del mes actual (hora de México)
+    hoy = hoy_mexico()
+    st.subheader(f"Resumen de {MESES_ES[hoy.month - 1]} {hoy.year}")
     if not df.empty:
         mes = df[
             (pd.to_datetime(df["fecha"]).dt.year == hoy.year)

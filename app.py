@@ -187,11 +187,13 @@ def main():
     # etiquetas y texto dentro de los campos de fecha y montos.
     st.markdown(
         "<style>"
-        "label, div[data-testid='stTextInput'] label, "
-        "div[data-testid='stDateInput'] label { "
-        "font-size: 24px !important; }"
+        "div[data-testid='stWidgetLabel'] p, "
+        "div[data-testid='stWidgetLabel'] label, "
+        "div[data-testid='stWidgetLabel'] { "
+        "font-size: 24px !important; line-height: 1.3 !important; }"
         "input, div[data-testid='stTextInput'] input, "
-        "div[data-testid='stDateInput'] input { "
+        "div[data-testid='stDateInput'] input, "
+        "div[data-testid='stDateInput'] div { "
         "font-size: 24px !important; }"
         "</style>",
         unsafe_allow_html=True,

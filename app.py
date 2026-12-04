@@ -183,6 +183,19 @@ def main():
         layout="centered",
     )
     st.title("Registro de venta diaria")
+    # Texto de captura 50% más grande que el normal (16px -> 24px):
+    # etiquetas y texto dentro de los campos de fecha y montos.
+    st.markdown(
+        "<style>"
+        "label, div[data-testid='stTextInput'] label, "
+        "div[data-testid='stDateInput'] label { "
+        "font-size: 24px !important; }"
+        "input, div[data-testid='stTextInput'] input, "
+        "div[data-testid='stDateInput'] input { "
+        "font-size: 24px !important; }"
+        "</style>",
+        unsafe_allow_html=True,
+    )
     st.markdown(
         "<p style='font-size: 22px;'>"
         "Coloque el monto de venta en cada tipo de venta."

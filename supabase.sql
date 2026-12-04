@@ -13,6 +13,10 @@ create table if not exists public.daily_records (
 
 alter table public.daily_records enable row level security;
 
+-- Permisos necesarios para que PostgREST (la API de Supabase)
+-- pueda leer y escribir con la clave anon, además de las políticas RLS.
+grant select, insert, update, delete on public.daily_records to anon, authenticated;
+
 -- Políticas simples para una app compartida por enlace (sin login):
 -- cualquiera con la clave anon puede leer, insertar, actualizar y borrar.
 -- No uses la clave service_role en la app, solo la anon.

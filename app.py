@@ -1,4 +1,4 @@
-"""Ingresos por venta de garrafones - App en Streamlit con Supabase.
+"""Registro de venta diaria - App en Streamlit con Supabase.
 
 Primera pantalla: el encargado de la planta mete los ingresos
 por venta y los gastos del día, y le da Guardar para registrar
@@ -50,8 +50,7 @@ def get_supabase_client():
     try:
         from supabase import create_client
         return create_client(url, key)
-    except Exception as exc:
-        st.warning(f"No se pudo conectar a Supabase, usando base local: {exc}")
+    except Exception:
         return None
 
 
@@ -158,23 +157,12 @@ def delete_record(fecha):
 
 def main():
     st.set_page_config(
-        page_title="Ingresos por venta de garrafones",
+        page_title="Registro de venta diaria",
         page_icon="💧",
         layout="centered",
     )
-    st.title("💧 Ingresos por venta de garrafones")
-    st.write(
-        "Registra cada día la venta y los gastos. Un registro por día: "
-        "si ya hay uno para esa fecha, al guardar se actualiza."
-    )
-    if USE_SUPABASE:
-        st.caption("Base de datos: Supabase (permanente y compartida)")
-    else:
-        st.caption(
-            "Base de datos: local (SQLite). Configura SUPABASE_URL y "
-            "SUPABASE_KEY en los Secrets de Streamlit para que los "
-            "datos no se pierdan al reiniciar."
-        )
+    st.title("Registro de venta diaria")
+    st.write("Coloque el monto de venta en cada tipo de venta.")
 
     df = load_records()
     hoy = hoy_mexico()
@@ -201,38 +189,6 @@ def main():
             f"Gastos: ${gastos_dia:,.2f}"
         )
         st.rerun()
-
-    # Historial
-    st.subheader("Últimos días")
-    df = load_records()
-    if df.empty:
-        st.info("Aún no hay registros. Guarda el primero arriba.")
-    else:
-        ultimos = df.sort_values("fecha").tail(14).copy()
-        ultimos["fecha"] = pd.to_datetime(ultimos["fecha"])
-        st.bar_chart(ultimos.set_index("fecha")["venta_mostrador"])
-        st.dataframe(
-            ultimos[["fecha", "venta_mostrador", "gastos_dia"]].sort_values("fecha", ascending=False),
-            use_container_width=True,
-            hide_index=True,
-        )
-        st.download_button(
-            "Descargar historial en CSV",
-            data=df[["fecha", "venta_mostrador", "gastos_dia"]].to_csv(index=False).encode("utf-8"),
-            file_name="ingresos_garrafones.csv",
-            mime="text/csv",
-        )
-
-        # Eliminar un registro
-        st.subheader("Eliminar un registro")
-        fecha_borrar = st.selectbox(
-            "Elige la fecha a eliminar",
-            options=sorted(df["fecha"].tolist(), reverse=True),
-        )
-        if st.button("Eliminar registro", type="secondary"):
-            delete_record(fecha_borrar)
-            st.success(f"Registro del {fecha_borrar} eliminado.")
-            st.rerun()
 
 
 if __name__ == "__main__":

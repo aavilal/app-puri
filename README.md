@@ -1,8 +1,8 @@
-# Ingresos por venta de garrafones — App en Streamlit
+# Registro de venta diaria — App en Streamlit
 
 App para registrar cada día los ingresos por venta de garrafones.
 Un registro por día: si ya existe uno para esa fecha, al guardar se actualiza.
-La fecha y el mes usan la hora de America/Mexico_City, y el mes se muestra en español.
+La fecha usa la hora de America/Mexico_City.
 
 ## Qué guarda cada registro
 
@@ -13,9 +13,10 @@ los datos del día y le dé Guardar:
 - Venta mostrador ($) — ingresos por venta
 - Gastos del día ($)
 
-No hay sección de resumen. Abajo se muestra el historial de los
-últimos días, con opción de eliminar un registro y de descargar
-el historial en CSV.
+Instrucción en pantalla: "Coloque el monto de venta en cada tipo de venta."
+
+No hay sección de resumen ni de últimos días: la pantalla es solo
+el formulario para registrar el día.
 
 ## Archivos
 
@@ -49,8 +50,7 @@ el historial en CSV.
 SUPABASE_URL = "https://TU-PROYECTO.supabase.co"
 SUPABASE_KEY = "TU-CLAVE-ANON"
 ```
-3. Guarda y reinicia la app. Arriba debe decir
-   "Base de datos: Supabase (permanente y compartida)".
+3. Guarda y reinicia la app.
 4. Sin esos Secrets, la app sigue funcionando con la base local.
 
 ## Cómo publicarla para compartirla

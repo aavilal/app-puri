@@ -200,7 +200,7 @@ def main():
     )
     st.markdown(
         "<p style='font-size: 22px;'>"
-        "Coloque el monto de venta en cada tipo de venta."
+        "Registre los montos según corresponda."
         "</p>",
         unsafe_allow_html=True,
     )
@@ -214,7 +214,6 @@ def main():
     # Sin st.form, para que el subtotal se calcule en vivo al escribir.
     # Las etiquetas son texto propio a 24px (las etiquetas nativas de
     # Streamlit no respetaban el tamaño en los campos de texto).
-    st.subheader("Registrar día")
     st.markdown(
         "<p style='font-size: 24px; font-weight: 600; margin: 0;'>"
         "Fecha</p>",

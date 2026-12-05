@@ -11,9 +11,12 @@ los datos del día y le dé Guardar:
 
 - Fecha
 - Venta mostrador ($) — ingresos por venta
+- Venta domicilio ($) — ingresos por venta a domicilio
+- Garrafón nuevo ($) — ingresos por venta de garrafón nuevo
+- Otro ingreso ($)
 - Gastos del día ($)
 
-Instrucción en pantalla: "Coloque el monto de venta en cada tipo de venta."
+Instrucción en pantalla: "Registre los montos según corresponda."
 
 No hay sección de resumen ni de últimos días: la pantalla es solo
 el formulario para registrar el día.

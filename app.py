@@ -4,7 +4,8 @@ Primera pantalla: el encargado de la planta mete los ingresos
 por venta y los gastos del día, y le da Guardar para registrar
 esos datos en la base de datos.
 
-Campos por registro: fecha, venta mostrador y gastos del día.
+Campos por registro: fecha, venta mostrador, venta domicilio,
+garrafón nuevo, otro ingreso y gastos del día.
 
 Base de datos:
 - Si en Streamlit Cloud configuras los Secrets SUPABASE_URL y
@@ -66,6 +67,9 @@ def get_conn():
         CREATE TABLE IF NOT EXISTS daily_records (
             fecha TEXT PRIMARY KEY,
             venta_mostrador REAL NOT NULL DEFAULT 0,
+            venta_domicilio REAL NOT NULL DEFAULT 0,
+            garrafon_nuevo REAL NOT NULL DEFAULT 0,
+            otro_ingreso REAL NOT NULL DEFAULT 0,
             gastos_dia REAL NOT NULL DEFAULT 0
         )
         """
@@ -73,18 +77,26 @@ def get_conn():
     return conn
 
 
-def save_record_sqlite(fecha, venta_mostrador, gastos_dia):
+def save_record_sqlite(fecha, venta_mostrador, venta_domicilio,
+                       garrafon_nuevo, otro_ingreso, gastos_dia):
     conn = get_conn()
     try:
         conn.execute(
             """
-            INSERT INTO daily_records (fecha, venta_mostrador, gastos_dia)
-            VALUES (?, ?, ?)
+            INSERT INTO daily_records
+            (fecha, venta_mostrador, venta_domicilio, garrafon_nuevo,
+             otro_ingreso, gastos_dia)
+            VALUES (?, ?, ?, ?, ?, ?)
             ON CONFLICT(fecha) DO UPDATE SET
                 venta_mostrador = excluded.venta_mostrador,
+                venta_domicilio = excluded.venta_domicilio,
+                garrafon_nuevo = excluded.garrafon_nuevo,
+                otro_ingreso = excluded.otro_ingreso,
                 gastos_dia = excluded.gastos_dia
             """,
-            (str(fecha), float(venta_mostrador), float(gastos_dia)),
+            (str(fecha), float(venta_mostrador), float(venta_domicilio),
+             float(garrafon_nuevo), float(otro_ingreso),
+             float(gastos_dia)),
         )
         conn.commit()
     finally:
@@ -112,10 +124,14 @@ def delete_record_sqlite(fecha):
 
 
 # ---- Supabase ----
-def save_record_supabase(fecha, venta_mostrador, gastos_dia):
+def save_record_supabase(fecha, venta_mostrador, venta_domicilio,
+                         garrafon_nuevo, otro_ingreso, gastos_dia):
     SUPABASE.table("daily_records").upsert({
         "fecha": str(fecha),
         "venta_mostrador": float(venta_mostrador),
+        "venta_domicilio": float(venta_domicilio),
+        "garrafon_nuevo": float(garrafon_nuevo),
+        "otro_ingreso": float(otro_ingreso),
         "gastos_dia": float(gastos_dia),
     }).execute()
 
@@ -132,19 +148,24 @@ def delete_record_supabase(fecha):
 
 
 # ---- Funciones comunes ----
-def save_record(fecha, venta_mostrador, gastos_dia):
+def save_record(fecha, venta_mostrador, venta_domicilio,
+                garrafon_nuevo, otro_ingreso, gastos_dia):
     if USE_SUPABASE:
-        save_record_supabase(fecha, venta_mostrador, gastos_dia)
+        save_record_supabase(fecha, venta_mostrador, venta_domicilio,
+                             garrafon_nuevo, otro_ingreso, gastos_dia)
     else:
-        save_record_sqlite(fecha, venta_mostrador, gastos_dia)
+        save_record_sqlite(fecha, venta_mostrador, venta_domicilio,
+                           garrafon_nuevo, otro_ingreso, gastos_dia)
 
 
 def load_records():
     df = load_records_supabase() if USE_SUPABASE else load_records_sqlite()
     if not df.empty:
         df["fecha"] = pd.to_datetime(df["fecha"]).dt.date
-        if "gastos_dia" not in df.columns:
-            df["gastos_dia"] = 0
+        for col in ("venta_domicilio", "garrafon_nuevo", "otro_ingreso",
+                    "gastos_dia"):
+            if col not in df.columns:
+                df[col] = 0
     return df
 
 
@@ -233,6 +254,33 @@ def main():
     )
     st.markdown(
         "<p style='font-size: 24px; font-weight: 600; margin: 0;'>"
+        "Venta domicilio ($)</p>",
+        unsafe_allow_html=True,
+    )
+    domicilio_texto = st.text_input(
+        "", placeholder="por ejemplo 100.5",
+        label_visibility="collapsed", key="venta_domicilio",
+    )
+    st.markdown(
+        "<p style='font-size: 24px; font-weight: 600; margin: 0;'>"
+        "Garrafón nuevo ($)</p>",
+        unsafe_allow_html=True,
+    )
+    garrafon_texto = st.text_input(
+        "", placeholder="por ejemplo 100.5",
+        label_visibility="collapsed", key="garrafon_nuevo",
+    )
+    st.markdown(
+        "<p style='font-size: 24px; font-weight: 600; margin: 0;'>"
+        "Otro ingreso ($)</p>",
+        unsafe_allow_html=True,
+    )
+    otro_texto = st.text_input(
+        "", placeholder="por ejemplo 100.5",
+        label_visibility="collapsed", key="otro_ingreso",
+    )
+    st.markdown(
+        "<p style='font-size: 24px; font-weight: 600; margin: 0;'>"
         "Gastos del día ($)</p>",
         unsafe_allow_html=True,
     )
@@ -242,16 +290,29 @@ def main():
     )
 
     venta_mostrador = parse_monto(venta_texto)
+    domicilio = parse_monto(domicilio_texto)
+    garrafon = parse_monto(garrafon_texto)
+    otro = parse_monto(otro_texto)
     gastos_dia = parse_monto(gastos_texto)
     venta_valor = venta_mostrador if venta_mostrador is not None else 0.0
+    domicilio_valor = domicilio if domicilio is not None else 0.0
+    garrafon_valor = garrafon if garrafon is not None else 0.0
+    otro_valor = otro if otro is not None else 0.0
     gastos_valor = gastos_dia if gastos_dia is not None else 0.0
-    total_dia = venta_valor - gastos_valor
+    total_dia = (venta_valor + domicilio_valor + garrafon_valor
+                 + otro_valor - gastos_valor)
 
     # Subtotal en tamaño mayor, al final
     st.markdown(
         "<hr>"
         "<p style='font-size: 22px; margin: 4px 0;'>"
         f"Venta mostrador: ${venta_valor:,.2f}</p>"
+        "<p style='font-size: 22px; margin: 4px 0;'>"
+        f"Venta domicilio: ${domicilio_valor:,.2f}</p>"
+        "<p style='font-size: 22px; margin: 4px 0;'>"
+        f"Garrafón nuevo: ${garrafon_valor:,.2f}</p>"
+        "<p style='font-size: 22px; margin: 4px 0;'>"
+        f"Otro ingreso: ${otro_valor:,.2f}</p>"
         "<p style='font-size: 22px; margin: 4px 0;'>"
         f"Gastos: ${gastos_valor:,.2f}</p>"
         "<p style='font-size: 26px; font-weight: bold; margin: 4px 0;'>"
@@ -264,15 +325,25 @@ def main():
     if guardar:
         if venta_mostrador is None:
             st.error("Revisa la venta mostrador: escribe solo el monto, por ejemplo 100.5.")
+        elif domicilio is None:
+            st.error("Revisa la venta domicilio: escribe solo el monto, por ejemplo 100.5.")
+        elif garrafon is None:
+            st.error("Revisa el garrafón nuevo: escribe solo el monto, por ejemplo 100.5.")
+        elif otro is None:
+            st.error("Revisa el otro ingreso: escribe solo el monto, por ejemplo 100.5.")
         elif gastos_dia is None:
             st.error("Revisa los gastos del día: escribe solo el monto, por ejemplo 100.5.")
         else:
             if not df.empty and fecha in set(df["fecha"]):
                 st.info("Ya había un registro para esa fecha, se actualizó.")
-            save_record(fecha, venta_mostrador, gastos_dia)
+            save_record(fecha, venta_mostrador, domicilio, garrafon,
+                        otro, gastos_dia)
             st.success(
                 f"Registro del {fecha} guardado. "
-                f"Venta: ${venta_mostrador:,.2f} - "
+                f"Venta mostrador: ${venta_mostrador:,.2f} - "
+                f"Venta domicilio: ${domicilio:,.2f} - "
+                f"Garrafón nuevo: ${garrafon:,.2f} - "
+                f"Otro ingreso: ${otro:,.2f} - "
                 f"Gastos: ${gastos_dia:,.2f} - "
                 f"Total del día: ${total_dia:,.2f}"
             )

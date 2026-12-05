@@ -49,3 +49,29 @@ create policy "Actualizar publico" on public.daily_records
 drop policy if exists "Borrar publico" on public.daily_records;
 create policy "Borrar publico" on public.daily_records
   for delete to anon using (true);
+
+-- Tabla de precios: escala (texto) y precio (número).
+create table if not exists public.precios (
+  escala varchar,
+  precio float
+);
+
+alter table public.precios enable row level security;
+
+grant select, insert, update, delete on public.precios to anon, authenticated;
+
+drop policy if exists "Lectura publica" on public.precios;
+create policy "Lectura publica" on public.precios
+  for select to anon using (true);
+
+drop policy if exists "Insertar publico" on public.precios;
+create policy "Insertar publico" on public.precios
+  for insert to anon with check (true);
+
+drop policy if exists "Actualizar publico" on public.precios;
+create policy "Actualizar publico" on public.precios
+  for update to anon using (true) with check (true);
+
+drop policy if exists "Borrar publico" on public.precios;
+create policy "Borrar publico" on public.precios
+  for delete to anon using (true);
